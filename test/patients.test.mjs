@@ -70,14 +70,16 @@ test('rejects invalid input and handles unknown records', async () => {
 
 const csvHeader = 'First name,Middle name,Last name,Date of birth,Status,Address';
 
-test('CSV imports quoted data, skips repeated matches and exports spreadsheet-safe values', async () => {
+test('CSV imports spreadsheet dates and quoted data, skips repeated matches and exports safely', async () => {
   const app = await start(':memory:');
   try {
-    const csv = '\uFEFF' + csvHeader + '\r\nCasey,,O\'Neil,2016-02-29,Active,"10 Sample Way, Apt ""2""\nDemo City"';
+    const csv = '\uFEFF' + csvHeader + '\r\nCasey,,O\'Neil,2016/2/29,Active,"10 Sample Way, Apt ""2""\nDemo City"';
     const imported = await write(app.url + '/import', 'POST', { csv });
     assert.equal(imported.status, 201);
-    assert.equal((await imported.json()).created.length, 1);
-    const repeat = await write(app.url + '/import', 'POST', { csv });
+    const { created } = await imported.json();
+    assert.equal(created.length, 1);
+    assert.equal(created[0].dateOfBirth, '2016-02-29');
+    const repeat = await write(app.url + '/import', 'POST', { csv: csv.replace('2016/2/29', '2016-02-29') });
     assert.equal((await repeat.json()).skipped, 1);
     await write(app.url, 'POST', { ...sample, firstName: '=1+1' });
     const exported = await fetch(app.url + '/export');
@@ -94,7 +96,7 @@ test('CSV imports quoted data, skips repeated matches and exports spreadsheet-sa
 test('a bad CSV row rejects the batch and a possible duplicate requires confirmation', async () => {
   const app = await start(':memory:');
   try {
-    const csv = csvHeader + '\nJamie,,Sample,2016-02-29,Inquiry,Test Street\nCasey,,Demo,2026-13-01,Active,Test Street';
+    const csv = csvHeader + '\nJamie,,Sample,2016-02-29,Inquiry,Test Street\nCasey,,Demo,2019/2/29,Active,Test Street';
     const rejected = await write(app.url + '/import', 'POST', { csv });
     assert.equal(rejected.status, 422);
     assert.match((await rejected.json()).message, /Row 3/);

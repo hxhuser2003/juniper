@@ -80,7 +80,7 @@ export function ImportDialog({ onClose, onImported }: {
             <span id="selected-csv" aria-live="polite">{source === 'sample' ? 'Sample CSV (36 fictional records)' : source?.name ?? 'No file selected'}</span>
           </div>
         </div>
-        <p className="help-text">Save spreadsheets as CSV UTF-8 (.csv) and use YYYY-MM-DD for dates of birth. Rows that match a first name, last name, and date of birth are skipped.</p>
+        <p className="help-text">Save as CSV UTF-8 (.csv). Dates of birth can use YYYY-MM-DD or YYYY/M/D. Rows that match a first name, last name, and date of birth are skipped.</p>
         {error && <p className="field-error" role="alert">{error}</p>}
       </div>
       <footer className="dialog-actions">

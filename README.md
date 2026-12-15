@@ -33,7 +33,7 @@ See [multi-user testing](docs/multi-user-testing.md) for LAN setup and test resu
 
 ## CSV format and safety
 
-Export your sheet as **CSV UTF-8 (.csv)** before uploading. If you open the sample in a spreadsheet editor and save a new copy, export it as CSV UTF-8 and keep the birth dates in `YYYY-MM-DD` format. Use the sample's six headers: First name, Middle name, Last name, Date of birth, Status, and Address. Use one of the four supported statuses. The middle-name column can be blank. Names support Unicode characters. Extra whitespace is normalized on save, and manual entry asks for confirmation when a name field contains an internal space. Keep the file within 256 KB and 250 records.
+Export your sheet as **CSV UTF-8 (.csv)** before uploading. Birth dates can use `YYYY-MM-DD` or a year-first slash format such as `2015/1/2`. Juniper stores and exports both as `YYYY-MM-DD`. Use the sample's six headers: First name, Middle name, Last name, Date of birth, Status, and Address. Use one of the four supported statuses. The middle-name column can be blank. Names support Unicode characters. Extra whitespace is normalized on save, and manual entry asks for confirmation when a name field contains an internal space. Keep the file within 256 KB and 250 records.
 
 Validation happens before the transaction. If any record is invalid, fix the indicated CSV row and retry. Imports skip case-insensitive first-name, last-name, and date-of-birth matches, including matches within the same file. Manual entry lets a provider explicitly override this possible match because two different people can share a name and birthday.
 

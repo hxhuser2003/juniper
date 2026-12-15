@@ -39,6 +39,11 @@ export function readPatientsCsv(csv) {
   return rows.map(({ cells, number }) => {
     if (cells.length !== header.length) throw new Error('Row ' + number + ' must have six columns.');
     const input = Object.fromEntries(keys.map((key, index) => [key, cells[positions[index]]]));
+    const spreadsheetDate = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(input.dateOfBirth.trim());
+    if (spreadsheetDate) {
+      const [, year, month, day] = spreadsheetDate;
+      input.dateOfBirth = [year, month.padStart(2, '0'), day.padStart(2, '0')].join('-');
+    }
     const { fields, patient } = validatePatient(input);
     const message = Object.values(fields)[0];
     if (message) throw new Error('Row ' + number + ': ' + message);
