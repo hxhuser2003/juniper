@@ -76,3 +76,10 @@ npm test
 ```
 
 The integration tests exercise the HTTP API and SQLite together. They cover field validation, unknown records, a create/edit/read cycle across server restarts, CSV quoting and export safety, atomic import validation, duplicate confirmation, and concurrent update conflicts. Each test uses an isolated database.
+
+## How Juniper evolved
+
+- **Make the data workflow easy to try.** I started with manual entry and a persistent SQLite database, then added eight fictional starter records and an optional 36-record CSV. A possible name-and-birthday match prompts a review during manual entry because two patients can share those details.
+- **Protect data at the API and CSV boundaries.** I bound patient values as SQL parameters, validated every CSV row before writing the batch in a transaction, and neutralized formula-like values in exports. These checks protect both the database and the spreadsheet workflow.
+- **Protect edits from being overwritten.** I added a version to each record and made SQLite check it as part of the update. If someone else saves first, Juniper keeps the second user's draft and shows the latest record for review.
+- **Measure shared access before changing the architecture.** All 75 visits completed in a [local HTTP test](docs/multi-user-testing.md) that ran in three waves of 25 concurrent visitors. If traffic grows, I would start with API pagination and measure response times and database contention, then consider an AWS load balancer in front of multiple app instances backed by RDS PostgreSQL.
