@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { openStore } from './store.mjs';
+import { csvMaxBytes, readPatientsCsv, writePatientsCsv } from './csv.mjs';
 import { validatePatient } from './validate.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
-const contentTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const contentTypes = { html: 'text/html', csv: 'text/csv', js: 'text/javascript', css: 'text/css' };
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -21,7 +22,7 @@ function json(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = 8192) {
   if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
     request.resume();
     throw new RequestError(415, 'Send patient data as JSON.');
@@ -32,9 +33,9 @@ async function readJson(request) {
   // Drain oversize requests without continuing to buffer their content.
   for await (const chunk of request) {
     size += chunk.length;
-    if (size <= 8192) chunks.push(chunk);
+    if (size <= maxBytes) chunks.push(chunk);
   }
-  if (size > 8192) throw new RequestError(413, 'Patient data is too large.');
+  if (size > maxBytes) throw new RequestError(413, 'Patient data is too large.');
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
@@ -51,6 +52,28 @@ export function createServer({ database, seed = true }) {
     const item = /^\/api\/patients\/([1-9][0-9]*)$/.exec(path);
 
     try {
+      if (request.method === 'GET' && path === '/api/patients/export') {
+        response.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="juniper-patients.csv"',
+          'Cache-Control': 'no-store',
+        });
+        return response.end(writePatientsCsv(store.list()));
+      }
+      if (request.method === 'POST' && path === '/api/patients/import') {
+        const body = await readJson(request, 6 * csvMaxBytes + 32);
+        if (typeof body?.csv === 'string' && Buffer.byteLength(body.csv, 'utf8') > csvMaxBytes) {
+          return json(response, 413, { message: 'Choose a CSV file under 256 KB.' });
+        }
+        let patients;
+        try {
+          patients = readPatientsCsv(body?.csv);
+        } catch (error) {
+          return json(response, 422, { message: error.message });
+        }
+        return json(response, 201, store.import(patients));
+      }
+
       if (isCollection || item) {
         if (isCollection && request.method === 'GET') return json(response, 200, store.list());
 
@@ -61,20 +84,38 @@ export function createServer({ database, seed = true }) {
           return json(response, 405, { message: 'Method not allowed.' });
         }
 
-        const { patient, fields } = validatePatient(await readJson(request));
+        const body = await readJson(request);
+        const { patient, fields } = validatePatient(body, { reviewNameSpacing: true });
         if (Object.keys(fields).length) {
           return json(response, 422, { message: 'Review the highlighted fields.', fields });
         }
-        if (creating) return json(response, 201, store.create(patient));
+        if (creating) {
+          const ids = body.confirmedMatchIds ?? [];
+          if (!Array.isArray(ids) || ids.some(id => !Number.isSafeInteger(id) || id < 1)) {
+            return json(response, 422, { message: 'Review the possible matches before saving.' });
+          }
+          const created = store.create(patient, ids);
+          return created.patient
+            ? json(response, 201, created.patient)
+            : json(response, 409, { message: 'A patient with this name and birthday already exists.', matches: created.matches });
+        }
 
         const id = Number(item[1]);
-        const updated = Number.isSafeInteger(id) && store.update(id, patient);
-        return updated
-          ? json(response, 200, updated)
-          : json(response, 404, { message: 'Patient record not found.' });
+        if (!Number.isSafeInteger(id)) return json(response, 404, { message: 'Patient record not found.' });
+        if (!Number.isSafeInteger(body.version) || body.version < 1) {
+          return json(response, 422, { message: 'Reload the patient record before editing.' });
+        }
+
+        const { saved, current } = store.update(id, patient, body.version);
+        if (saved) return json(response, 200, saved);
+        if (!current) return json(response, 404, { message: 'Patient record not found.' });
+        return json(response, 409, {
+          message: 'Someone updated this patient while you were editing. Your draft has been kept.',
+          current,
+        });
       }
 
-      if (request.method === 'GET' && (path === '/' || /^\/assets\/[\w.-]+\.(js|css)$/.test(path))) {
+      if (request.method === 'GET' && (path === '/' || path === '/demo-patients.csv' || /^\/assets\/[\w.-]+\.(js|css)$/.test(path))) {
         const filename = path === '/' ? 'index.html' : path.slice(1);
         const content = await readFile(new URL(filename, dist));
         response.writeHead(200, { 'Content-Type': contentTypes[filename.split('.').at(-1)] + '; charset=utf-8' });

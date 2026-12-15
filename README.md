@@ -1,6 +1,6 @@
 # Juniper Patient Directory
 
-A provider-facing take-home for recording and reviewing fictional patients. The directory supports adding records, viewing all required fields, editing details, and finding patients by name or status.
+A provider-facing take-home for recording and reviewing fictional patients. The directory supports adding records, viewing all required fields, editing details, finding patients by name or status, and importing or exporting CSV files.
 
 ## Run locally
 
@@ -16,14 +16,36 @@ A provider-facing take-home for recording and reviewing fictional patients. The 
 
 4. Leave that terminal open and visit [localhost:3000](http://127.0.0.1:3000) in your browser. Press **Ctrl+C** in the terminal when you are done.
 
-On first startup, the app creates `data/patients.sqlite` and inserts eight fictional records covering the four statuses. Changes persist across page reloads and server restarts. If port 3000 is already in use, start on a different port with `PORT=3001 npm start` on macOS or Linux, then open [localhost:3001](http://127.0.0.1:3001). On Windows PowerShell, run `$env:PORT = "3001"; npm start`. Set `PATIENT_DB` to use a different database file.
+On first startup, the app creates `data/patients.sqlite` and adds eight fictional starter patients. The optional 36-record sample CSV covers all four statuses and adds to the directory. Existing records are preserved. Changes persist across page reloads and server restarts. If port 3000 is already in use, start on a different port with `PORT=3001 npm start` on macOS or Linux, then open [localhost:3001](http://127.0.0.1:3001). On Windows PowerShell, run `$env:PORT = "3001"; npm start`. Set `PATIENT_DB` to use a different database file.
 
 ## Try the workflow
 
-1. **View a record.** Select **Amelia Rose Hayes** in Patient records to see the individual name fields, date of birth, status, and full address. Close the record to return to the list.
-2. **Add a fictional patient.** Select **Add patient**. In **Name**, enter `Riley` and `Example` as the first and last names. In **Birth date and status**, enter February 28, 2018 and keep **Inquiry**. In **Address**, enter `905 Example Way, Demo City, CA`. Select **Add patient** to save.
-3. **Find and edit the new record.** Search for `Riley`, open **Riley Example**, and select **Edit patient**. Change the status to **Active** and select **Save changes**.
-4. **Verify persistence.** Reload the page, search for `Riley` again, and select **Active** in the status filter. Confirm that the record still has the updated status. The matching count is just below the search and filter controls. Select **Clear filters** to see the full list again.
+1. **Open the directory.** The initial directory has eight fictional patients. Search by name or status, then open any record to see its birthday, current status, and address.
+2. **Import more records.** Open **Import CSV**, download the **36-record sample CSV**, select the downloaded file, and choose **Import patients**. The starter records stay in the directory. Import the file again to see the matching rows skipped.
+3. **Check the duplicate workflow.** Choose **Add patient** and enter Amelia Hayes with the date of birth `2017-04-12`, plus a fictional address. When Juniper flags the possible match, select **View existing** to confirm the record, then **Back to draft** if you want to continue. **Create anyway** requires an explicit click.
+4. **Edit and export.** Open a record, select **Edit patient**, change the status, and save. Reload to confirm the change persists, then select **Export CSV** to download the complete directory.
+
+## Share a fictional demo on a trusted local network
+
+By default the server listens on the local computer only. For a shared demo on a trusted LAN, start a separate instance with its own fictional database. Replace the example private IP with the host computer's LAN IP.
+
+```sh
+HOST=192.168.1.20 PORT=3101 PATIENT_DB=data/shared-demo.sqlite npm start
+```
+
+Other devices on the same network can open `http://192.168.1.20:3101`. A firewall or network configuration may prevent devices from connecting. This demo has no sign-in and is for fictional records. Keep it on the trusted LAN.
+
+To try an edit conflict, open the same record in two browser windows before either one saves. Save in one and then try to save in the other. The second window keeps its draft and lets you review the latest record. Choose **Replace draft with latest** only when you want to start from the latest values.
+
+See [multi-user testing](docs/multi-user-testing.md) for the observed results and limits.
+
+## CSV format and safety
+
+Save the sheet as **CSV UTF-8** in Excel. Use the sample's six headers: First name, Middle name, Last name, Date of birth, Status, and Address. Use `YYYY-MM-DD` dates and one of the four supported statuses. The middle-name column can be blank. Names support Unicode characters. Extra whitespace is normalized on save, and manual entry asks for confirmation when a name field contains an internal space. Keep the file within 256 KB and 250 records.
+
+Validation happens before the transaction. If any record is invalid, fix the indicated CSV row and retry. Imports skip case-insensitive first-name, last-name, and date-of-birth matches, including matches within the same file. Manual entry lets a provider explicitly override this possible match because two different people can share a name and birthday.
+
+Patient values are bound through SQL parameters. CSV exports quote every cell, escape embedded quotes, and add a visible `Text: ` prefix to values that spreadsheet programs could interpret as formulas. That prefix affects the downloaded value only. The demo starts on the local loopback interface by default and can be shared on a trusted LAN with an explicit host setting.
 
 ## API
 
@@ -31,9 +53,11 @@ On first startup, the app creates `data/patients.sqlite` and inserts eight ficti
 | --- | --- | --- |
 | GET | `/api/patients` | `200` with the list |
 | POST | `/api/patients` | `201` with the created record |
+| POST | `/api/patients/import` | `201` with created records and skipped count |
+| GET | `/api/patients/export` | `200` with the full directory as CSV |
 | PUT | `/api/patients/:id` | `200` with the updated record |
 
-Create and update take JSON with `firstName`, `middleName`, `lastName`, `dateOfBirth`, `status`, and `address`. Field validation failures return `422` with a message and a map of field errors. An update to an unknown record returns `404`.
+Create and update take JSON with `firstName`, `middleName`, `lastName`, `dateOfBirth`, `status`, and `address`. Field validation failures return `422` with a message and a map of field errors. A PUT request also carries the last-read `version`. A successful write increments the version. A stale write returns `409` with the current record and leaves the database unchanged. An update to an unknown record returns `404`. A possible match during manual creation returns `409` with the matching records. The user can acknowledge those record IDs as `confirmedMatchIds` on the next create request. Use `confirmedNameSpacing: true` to acknowledge intentional spaces during manual creation or editing. Import accepts a JSON object with a `csv` string.
 
 ## Design decisions
 
@@ -51,4 +75,4 @@ Create and update take JSON with `firstName`, `middleName`, `lastName`, `dateOfB
 npm test
 ```
 
-The integration tests exercise the HTTP API and SQLite together. They cover field validation, unknown records, and a create/edit/read cycle across server restarts. Each test uses an isolated database.
+The integration tests exercise the HTTP API and SQLite together. They cover field validation, unknown records, a create/edit/read cycle across server restarts, CSV quoting and export safety, atomic import validation, duplicate confirmation, and concurrent update conflicts. Each test uses an isolated database.

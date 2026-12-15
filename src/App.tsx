@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fullName, statuses, type Patient, type PatientStatus } from '../shared/patient';
 import { listPatients } from './api';
+import { ImportDialog } from './ImportDialog';
 import { PatientDialog } from './PatientDialog';
 import { Brand, formatBirthday, Icon, StatusBadge } from './visuals';
 
@@ -21,7 +22,7 @@ export function App() {
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<PatientStatus | 'All'>('All');
   const [query, setQuery] = useState('');
-  const [dialog, setDialog] = useState<Patient | 'new' | null>(null);
+  const [dialog, setDialog] = useState<Patient | 'new' | 'import' | null>(null);
   const [notice, setNotice] = useState('');
   const addButton = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -53,7 +54,7 @@ export function App() {
     return (filter === 'All' || patient.status === filter) && tokens.every(token => name.includes(token));
   }).sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName) || a.id - b.id);
 
-  function openDialog(patient: Patient | 'new', button: HTMLElement) {
+  function openDialog(patient: Patient | 'new' | 'import', button: HTMLElement) {
     opener.current = button;
     setDialog(patient);
   }
@@ -67,6 +68,10 @@ export function App() {
     });
   }
 
+  function receiveLatest(patient: Patient) {
+    setPatients(current => current.map(row => row.id === patient.id ? patient : row));
+  }
+
   function handleSaved(patient: Patient, isNew: boolean) {
     setPatients(current => {
       if (isNew) return [...current, patient];
@@ -77,6 +82,15 @@ export function App() {
       setQuery('');
     }
     setNotice(isNew ? 'Patient added.' : 'Patient updated.');
+    closeDialog();
+  }
+
+  function handleImported({ created, skipped }: { created: Patient[]; skipped: number }) {
+    setPatients(current => [...current, ...created]);
+    setFilter('All');
+    setQuery('');
+    setNotice('Imported ' + created.length + (created.length === 1 ? ' patient.' : ' patients.') +
+      (skipped ? ' Skipped ' + skipped + (skipped === 1 ? ' possible duplicate.' : ' possible duplicates.') : ''));
     closeDialog();
   }
 
@@ -121,6 +135,10 @@ export function App() {
         <section className="records" aria-labelledby="records-title" aria-busy={load === 'loading'}>
           <div className="records-head">
             <h2 id="records-title" className="section-title">Patient records</h2>
+            {load === 'ready' && <div className="csv-actions">
+              <button type="button" className="button secondary" onClick={event => openDialog('import', event.currentTarget)}>Import CSV</button>
+              {patients.length > 0 && <a className="button secondary" href="/api/patients/export" download>Export CSV</a>}
+            </div>}
             <div className="toolbar">
               <div className="search">
                 <Icon name="search" size={18} />
@@ -168,13 +186,20 @@ export function App() {
             </tbody>
           </table> : <div className="empty">
             <h3>{patients.length ? 'No matching patients' : 'No patient records yet'}</h3>
-            <p>{patients.length ? 'Try a different name or status.' : 'Add a fictional patient to get started.'}</p>
+            <p>{patients.length ? 'Try a different name or status.' : 'Import a CSV or add a fictional patient to get started.'}</p>
           </div>)}
         </section>
       </div>
     </main>
 
     <div className="notifications" role="status">{notice && <div className="toast"><Icon name="check" size={18} />{notice}</div>}</div>
-    {dialog && <PatientDialog patient={dialog === 'new' ? undefined : dialog} onClose={closeDialog} onSaved={handleSaved} />}
+    {dialog === 'import' && <ImportDialog onClose={closeDialog} onImported={handleImported} />}
+    {dialog && dialog !== 'import' && <PatientDialog
+      key={dialog === 'new' ? 'new' : dialog.id}
+      patient={dialog === 'new' ? undefined : dialog}
+      onClose={closeDialog}
+      onSaved={handleSaved}
+      onReadLatest={receiveLatest}
+    />}
   </div>;
 }

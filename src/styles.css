@@ -211,3 +211,31 @@ dialog::backdrop { background: #142d25a8; }
   .dialog-content { grid-template-columns: minmax(0, 1fr); }
   .field-grid, .name-group .field-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.csv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.csv-actions .button { text-decoration: none; }
+.import-content { display: grid; gap: 14px; padding: 20px 24px; }
+.import-content a { color: var(--green); font-weight: 650; }
+.import-content input { min-width: 0; }
+.help-text { font-size: 13px; color: var(--muted); }
+.match-warning { margin-top: 14px; font-size: 14px; font-weight: 700; color: #785017; }
+.matches { list-style: none; margin: 8px 0 0; padding: 0; }
+.matches li {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 8px; padding: 10px; border: 1px solid var(--line);
+}
+.matches li div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.patient-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.name-review, .file-picker { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.name-review { margin-top: 10px; }
+.name-review input { min-height: auto; margin: 0; accent-color: var(--green); }
+.name-review input:focus-visible { outline: 2px solid #398162; outline-offset: 3px; }
+.file-picker { flex-wrap: wrap; }
+.file-picker label { cursor: pointer; }
+.file-picker input:focus-visible + label { outline: 2px solid #398162; outline-offset: 3px; }
+.file-picker input:disabled + label { cursor: default; opacity: .62; }
+.file-picker span { overflow-wrap: anywhere; }
+
+.birth-status-grid { align-items: start; }
+
+.review-latest { margin-top: 8px; }

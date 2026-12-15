@@ -13,6 +13,7 @@ export interface PatientInput {
 
 export interface Patient extends PatientInput {
   id: number;
+  version: number;
 }
 
 export type FieldErrors = Partial<Record<keyof PatientInput, string>>;
@@ -24,6 +25,12 @@ export function today() {
   return [date.getFullYear(), month, day].join('-');
 }
 
+export const nameFields = ['firstName', 'middleName', 'lastName'] as const;
+
+export function normalizeName(value: string) {
+  return value.normalize('NFC').trim().replace(/\s+/gu, ' ');
+}
+
 export function fullName(patient: PatientInput) {
-  return [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ');
+  return nameFields.map(key => normalizeName(patient[key])).filter(Boolean).join(' ');
 }
