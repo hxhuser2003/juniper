@@ -25,19 +25,11 @@ On first startup, the app creates `data/patients.sqlite` and adds eight fictiona
 3. **Check the duplicate workflow.** Choose **Add patient** and enter Amelia Hayes with the date of birth `2017-04-12`, plus a fictional address. When Juniper flags the possible match, select **View existing** to confirm the record, then **Back to draft** if you want to continue. **Create anyway** requires an explicit click.
 4. **Edit and export.** Open a record, select **Edit patient**, change the status, and save. Reload to confirm the change persists, then select **Export CSV** to download the complete directory.
 
-## Share a fictional demo on a trusted local network
+### Try an edit conflict
 
-By default the server listens on the local computer only. For a shared demo on a trusted LAN, start a separate instance with its own fictional database. Replace the example private IP with the host computer's LAN IP.
+Open the same patient in two browser windows and select **Edit patient** in both before saving. Make a change and save in the first window. Then make a different change and try to save in the second. Juniper keeps the second draft and lets you review the latest record. Select **Replace draft with latest** to start editing from the latest version.
 
-```sh
-HOST=192.168.1.20 PORT=3101 PATIENT_DB=data/shared-demo.sqlite npm start
-```
-
-Other devices on the same network can open `http://192.168.1.20:3101`. A firewall or network configuration may prevent devices from connecting. This demo has no sign-in and is for fictional records. Keep it on the trusted LAN.
-
-To try an edit conflict, open the same record in two browser windows before either one saves. Save in one and then try to save in the other. The second window keeps its draft and lets you review the latest record. Choose **Replace draft with latest** only when you want to start from the latest values.
-
-See [multi-user testing](docs/multi-user-testing.md) for the observed results and limits.
+See [multi-user testing](docs/multi-user-testing.md) for LAN setup and test results.
 
 ## CSV format and safety
 
@@ -45,7 +37,7 @@ Export your sheet as **CSV UTF-8 (.csv)** before uploading. If you open the samp
 
 Validation happens before the transaction. If any record is invalid, fix the indicated CSV row and retry. Imports skip case-insensitive first-name, last-name, and date-of-birth matches, including matches within the same file. Manual entry lets a provider explicitly override this possible match because two different people can share a name and birthday.
 
-Patient values are bound through SQL parameters. CSV exports quote every cell, escape embedded quotes, and add a visible `Text: ` prefix to values that spreadsheet programs could interpret as formulas. That prefix affects the downloaded value only. The demo starts on the local loopback interface by default and can be shared on a trusted LAN with an explicit host setting.
+Patient values are bound through SQL parameters. CSV exports quote every cell, escape embedded quotes, and add a visible `Text: ` prefix to values that spreadsheet programs could interpret as formulas. That prefix affects the downloaded value only.
 
 ## Assumptions
 
@@ -83,7 +75,10 @@ The integration tests exercise the HTTP API and SQLite together. They cover fiel
 
 ## How Juniper evolved
 
-- **Make the data workflow easy to try.** I started with manual entry and a persistent SQLite database, then added eight fictional starter records and an optional 36-record CSV. A possible name-and-birthday match prompts a review during manual entry because two patients can share those details.
-- **Protect data at the API and CSV boundaries.** I bound patient values as SQL parameters, validated every CSV row before writing the batch in a transaction, and neutralized formula-like values in exports. These checks protect both the database and the spreadsheet workflow.
-- **Protect edits from being overwritten.** I added a version to each record and made SQLite check it as part of the update. If someone else saves first, Juniper keeps the second user's draft and shows the latest record for review.
-- **Measure shared access before changing the architecture.** All 75 visits completed in a [local HTTP test](docs/multi-user-testing.md) that ran in three waves of 25 concurrent visitors. If traffic grows, I would start with API pagination and measure response times and database contention, then consider an AWS load balancer in front of multiple app instances backed by RDS PostgreSQL.
+1. **Basic patient directory.** I first got the end-to-end demo working. A provider could enter a fictional patient's information, save it through the API, and open the record from the directory.
+2. **Where patient data is stored.** The API saves records in a local SQLite file at `data/patients.sqlite` by default, so they survive browser refreshes and server restarts. A fresh database starts with eight fictional patients, and the SQLite file is excluded from Git.
+3. **CSV import and where exports go.** I added an optional 36-record sample and a way to upload a CSV in bulk. **Export CSV** downloads the full directory as `juniper-patients.csv` to the location chosen by the browser.
+4. **Prevent SQL and spreadsheet injection.** Patient values are passed to SQL as bound parameters. The server validates the full CSV before writing the batch in a transaction, and the exporter adds a text prefix to cells that spreadsheets could interpret as formulas.
+5. **Catch extra spaces in names.** The app trims leading and trailing whitespace and collapses repeated spaces. Manual entry asks the provider to confirm internal spaces so a typo like `and rew` can be corrected while a name like `Mary Jane` stays valid.
+6. **Handle two people editing the same record.** Each save carries the version the provider opened. SQLite checks it as part of the update, and the second provider keeps their draft if someone else saves first.
+7. **Handle concurrent visits and plan for more traffic.** A single Node service handled 75 of 75 local test visits in three waves of 25 concurrent visitors. If traffic grows, I would add API pagination, measure response times and database contention, and consider an AWS load balancer in front of multiple app instances backed by RDS PostgreSQL. [Local test details](docs/multi-user-testing.md)

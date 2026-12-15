@@ -2,7 +2,13 @@
 
 ## Sharing the demo
 
-One computer runs the Node server and SQLite database. Other browsers on the same trusted LAN can connect to that computer's private IP when the server explicitly binds to it. Each browser reads and writes the same data through the API. The default remains localhost. Use a separate database with fictional data for LAN sharing.
+Juniper listens on localhost by default. To share the fictional demo on a trusted LAN, build the app and run the following command from the project folder on macOS or Linux. Replace the example `HOST` with the host computer's private LAN IP. `PORT` sets the listening port, and `PATIENT_DB` selects a separate SQLite file for the shared demo.
+
+```sh
+HOST=192.168.1.20 PORT=3101 PATIENT_DB=data/shared-demo.sqlite npm start
+```
+
+Other devices on the same network can visit `http://192.168.1.20:3101`. All connected browsers read and write the same SQLite data through the API. Local firewall or network rules may affect access. Use fictional records on a trusted network because the demo has no sign-in.
 
 ## Results
 
