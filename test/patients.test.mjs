@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -139,7 +139,11 @@ test('starter data survives restart and a CSV adds to the existing directory', a
     app = await start(file, true);
     const initial = await (await fetch(app.url)).json();
     assert.equal(initial.length, 8);
-    const csv = await readFile(new URL('../public/demo-patients.csv', import.meta.url), 'utf8');
+    const download = await fetch(new URL('/demo-patients.csv', app.url));
+    assert.equal(download.status, 200);
+    assert.match(download.headers.get('content-type'), /^text\/csv/);
+    assert.equal(download.headers.get('content-disposition'), 'attachment; filename="demo-patients.csv"');
+    const csv = await download.text();
     const result = await write(app.url + '/import', 'POST', { csv });
     assert.equal((await result.json()).created.length, 36);
     await app.close();

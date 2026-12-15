@@ -21,7 +21,7 @@ On first startup, the app creates `data/patients.sqlite` and adds eight fictiona
 ## Try the workflow
 
 1. **Open the directory.** The initial directory has eight fictional patients. Search by name or status, then open any record to see its birthday, current status, and address.
-2. **Import more records.** Open **Import CSV**, download the **36-record sample CSV**, select the downloaded file, and choose **Import patients**. The starter records stay in the directory. Import the file again to see the matching rows skipped.
+2. **Import more records.** Open **Import CSV**, select **Use sample CSV**, and choose **Import patients** to add 36 fictional records. The starter records stay in the directory. Run the import again to see the matching rows skipped. Use **Download sample CSV** to get the file, or **Choose CSV file** to upload your own.
 3. **Check the duplicate workflow.** Choose **Add patient** and enter Amelia Hayes with the date of birth `2017-04-12`, plus a fictional address. When Juniper flags the possible match, select **View existing** to confirm the record, then **Back to draft** if you want to continue. **Create anyway** requires an explicit click.
 4. **Edit and export.** Open a record, select **Edit patient**, change the status, and save. Reload to confirm the change persists, then select **Export CSV** to download the complete directory.
 
@@ -41,11 +41,17 @@ See [multi-user testing](docs/multi-user-testing.md) for the observed results an
 
 ## CSV format and safety
 
-Save the sheet as **CSV UTF-8** in Excel. Use the sample's six headers: First name, Middle name, Last name, Date of birth, Status, and Address. Use `YYYY-MM-DD` dates and one of the four supported statuses. The middle-name column can be blank. Names support Unicode characters. Extra whitespace is normalized on save, and manual entry asks for confirmation when a name field contains an internal space. Keep the file within 256 KB and 250 records.
+Export your sheet as **CSV UTF-8 (.csv)** before uploading. If you open the sample in a spreadsheet editor and save a new copy, export it as CSV UTF-8 and keep the birth dates in `YYYY-MM-DD` format. Use the sample's six headers: First name, Middle name, Last name, Date of birth, Status, and Address. Use one of the four supported statuses. The middle-name column can be blank. Names support Unicode characters. Extra whitespace is normalized on save, and manual entry asks for confirmation when a name field contains an internal space. Keep the file within 256 KB and 250 records.
 
 Validation happens before the transaction. If any record is invalid, fix the indicated CSV row and retry. Imports skip case-insensitive first-name, last-name, and date-of-birth matches, including matches within the same file. Manual entry lets a provider explicitly override this possible match because two different people can share a name and birthday.
 
 Patient values are bound through SQL parameters. CSV exports quote every cell, escape embedded quotes, and add a visible `Text: ` prefix to values that spreadsheet programs could interpret as formulas. That prefix affects the downloaded value only. The demo starts on the local loopback interface by default and can be shared on a trusted LAN with an explicit host setting.
+
+## Assumptions
+
+- **Patient information.** First name, last name, date of birth, status, and address are required. Middle name is optional. Date of birth is a calendar date, and an address can span multiple lines.
+- **Status workflow.** New patients default to Inquiry. Staff can set or correct any of the four requested statuses because the exercise does not specify a required transition order.
+- **Patient identity.** A first name, last name, and date of birth can suggest a possible duplicate. Each record has its own ID. Staff can confirm a manual addition, and bulk imports skip matches to avoid adding the same records on a retry.
 
 ## API
 
@@ -65,9 +71,7 @@ Create and update take JSON with `firstName`, `middleName`, `lastName`, `dateOfB
 - **One Node service.** The browser calls a JSON API on the same origin. The reviewer starts one process and the code keeps HTTP routing, validation, and SQL in separate files.
 - **SQLite.** The demo needs one table and persists across restarts with a local database file. Node's built-in SQLite module keeps setup free of separate database services or credentials.
 - **Patient directory.** Name search and status filters cover the two main ways providers can look up a record in this demo. The detail dialog gives users access to all fields from the directory, including on small screens.
-- **Input model.** Middle name is optional, and a single multiline address supports common address formats. The API validates birthdays as calendar dates and the UI displays them consistently across time zones.
-- **Status changes.** A new record starts in Inquiry by default and can be set to any of the four requested statuses. The exercise gives no transition rules, so providers can also correct a status directly.
-- **Demo scope.** The app binds to the local loopback interface and is designed for fictional data. Using it for real patient records would require authentication, authorization, and an audit trail. Search and counts run against the loaded list, which fits this small demo.
+- **Date handling.** The API validates birthdays as calendar dates and the UI displays them consistently across time zones.
 
 ## Tests
 

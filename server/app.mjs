@@ -5,7 +5,7 @@ import { csvMaxBytes, readPatientsCsv, writePatientsCsv } from './csv.mjs';
 import { validatePatient } from './validate.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
-const contentTypes = { html: 'text/html', csv: 'text/csv', js: 'text/javascript', css: 'text/css' };
+const contentTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -115,7 +115,16 @@ export function createServer({ database, seed = true }) {
         });
       }
 
-      if (request.method === 'GET' && (path === '/' || path === '/demo-patients.csv' || /^\/assets\/[\w.-]+\.(js|css)$/.test(path))) {
+      if (request.method === 'GET' && path === '/demo-patients.csv') {
+        const content = await readFile(new URL('../public/demo-patients.csv', import.meta.url));
+        response.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="demo-patients.csv"',
+        });
+        return response.end(content);
+      }
+
+      if (request.method === 'GET' && (path === '/' || /^\/assets\/[\w.-]+\.(js|css)$/.test(path))) {
         const filename = path === '/' ? 'index.html' : path.slice(1);
         const content = await readFile(new URL(filename, dist));
         response.writeHead(200, { 'Content-Type': contentTypes[filename.split('.').at(-1)] + '; charset=utf-8' });
